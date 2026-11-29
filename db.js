@@ -1,73 +1,95 @@
-// Small SQLite helper built on sql.js (pure JavaScript, nothing to compile or install).
-// The database lives in data/amnas_bakery.db and is saved to disk after every change.
+// Database helper built on libSQL (SQLite compatible).
+// On Vercel it talks to a hosted Turso database (TURSO_DATABASE_URL + TURSO_AUTH_TOKEN),
+// so every visitor and every server instance shares the same data.
+// On your own computer, with nothing set, it uses the local file data/amnas_bakery.db.
 const fs = require('fs');
 const path = require('path');
-const initSqlJs = require('sql.js');
 
-const DB_FILE = process.env.DB_FILE || path.join(__dirname, 'data', 'amnas_bakery.db');
-let db;
-let inTransaction = false;
+const REMOTE_URL = process.env.TURSO_DATABASE_URL || '';
+const AUTH_TOKEN = process.env.TURSO_AUTH_TOKEN || '';
 
-function persist() {
-    const data = db.export();               // export() resets pragmas, so set them again
-    db.run('PRAGMA foreign_keys = ON');
-    fs.writeFileSync(DB_FILE, Buffer.from(data));
-}
+let client;
+let ready = null;
 
-async function init() {
-    const SQL = await initSqlJs();
-    fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
-    const fresh = !fs.existsSync(DB_FILE);
-    db = fresh ? new SQL.Database() : new SQL.Database(fs.readFileSync(DB_FILE));
-    db.run('PRAGMA foreign_keys = ON');
-    if (fresh) {
-        db.exec(fs.readFileSync(path.join(__dirname, 'database.sql'), 'utf8'));
-        persist();
-        console.log('Created new database at ' + DB_FILE);
+function makeClient() {
+    if (REMOTE_URL) {
+        // The web client is pure JavaScript and works on Vercel without native files.
+        const { createClient } = require('@libsql/client/web');
+        return createClient({ url: REMOTE_URL, authToken: AUTH_TOKEN });
     }
+    const { createClient } = require('@libsql/client');
+    const file = process.env.DB_FILE || path.join(__dirname, 'data', 'amnas_bakery.db');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    return createClient({ url: 'file:' + file });
 }
 
-function all(sql, params = []) {
-    const stmt = db.prepare(sql);
+function toObjects(result) {
+    return result.rows.map(row => {
+        const obj = {};
+        result.columns.forEach((col, i) => { obj[col] = row[i]; });
+        return obj;
+    });
+}
+
+async function all(sql, params = [], exec = client) {
+    return toObjects(await exec.execute({ sql, args: params }));
+}
+
+async function get(sql, params = [], exec = client) {
+    return (await all(sql, params, exec))[0] || null;
+}
+
+async function run(sql, params = [], exec = client) {
+    const r = await exec.execute({ sql, args: params });
+    return { lastId: r.lastInsertRowid == null ? 0 : Number(r.lastInsertRowid) };
+}
+
+// fn receives a small helper with the same all/get/run methods, all inside one transaction.
+async function transaction(fn) {
+    const tx = await client.transaction('write');
     try {
-        stmt.bind(params);
-        const rows = [];
-        while (stmt.step()) {
-            rows.push(stmt.getAsObject());
-        }
-        return rows;
-    } finally {
-        stmt.free();
-    }
-}
-
-function get(sql, params = []) {
-    return all(sql, params)[0] || null;
-}
-
-function run(sql, params = []) {
-    db.run(sql, params);
-    const lastId = get('SELECT last_insert_rowid() AS id').id;
-    if (!inTransaction) {
-        persist();
-    }
-    return { lastId };
-}
-
-function transaction(fn) {
-    db.run('BEGIN');
-    inTransaction = true;
-    try {
-        const result = fn();
-        db.run('COMMIT');
-        inTransaction = false;
-        persist();
+        const result = await fn({
+            all: (s, p) => all(s, p, tx),
+            get: (s, p) => get(s, p, tx),
+            run: (s, p) => run(s, p, tx)
+        });
+        await tx.commit();
         return result;
     } catch (err) {
-        inTransaction = false;
-        try { db.run('ROLLBACK'); } catch (e) { /* nothing to roll back */ }
+        try { await tx.rollback(); } catch (e) { /* nothing to roll back */ }
         throw err;
+    } finally {
+        tx.close();
     }
+}
+
+// Creates the tables and sample products the first time, plus the default admin.
+// Safe to call on every cold start: it only seeds an empty database.
+async function setup(bcrypt) {
+    client = makeClient();
+    await client.execute('PRAGMA foreign_keys = ON');
+    const hasUsers = await get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'products'");
+    if (!hasUsers) {
+        await client.executeMultiple(fs.readFileSync(path.join(__dirname, 'database.sql'), 'utf8'));
+        console.log('Created new database');
+    }
+    await run(`CREATE TABLE IF NOT EXISTS admins (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`);
+    if (!(await get('SELECT id FROM admins WHERE username = ?', ['admin']))) {
+        await run('INSERT INTO admins (username, password_hash) VALUES (?, ?)', ['admin', bcrypt.hashSync('admin123', 10)]);
+        console.log('Default admin created: username="admin", password="admin123"');
+    }
+}
+
+function init(bcrypt) {
+    if (!ready) {
+        ready = setup(bcrypt).catch(err => { ready = null; throw err; });
+    }
+    return ready;
 }
 
 module.exports = { init, all, get, run, transaction };

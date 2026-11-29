@@ -1,7 +1,8 @@
 const fs = require('fs');
 const path = require('path');
+require('express-async-errors');
 const express = require('express');
-const session = require('express-session');
+const cookieSession = require('cookie-session');
 const bcrypt = require('bcryptjs');
 const db = require('./db');
 
@@ -13,12 +14,13 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const ALLOWED_NEXT = ['/', '/cart', '/profile', '/orders', '/favourites', '/addresses'];
 
 const app = express();
+app.set('trust proxy', 1);
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.use(express.urlencoded({ extended: false }));
 
 // Smart fallback for banners: automatically serve .png, .jpg, or .jpeg regardless of extension requested
-app.get('/images/banners/:name', (req, res, next) => {
+app.get('/images/banners/:name', async (req, res, next) => {
     const raw = req.params.name;
     const baseName = path.basename(raw, path.extname(raw));
     const bannerDir = path.join(__dirname, 'public', 'images', 'banners');
@@ -32,18 +34,26 @@ app.get('/images/banners/:name', (req, res, next) => {
 });
 
 // Favicon route with no-cache to force browser tab refresh
-app.get('/favicon.ico', (req, res) => {
+app.get('/favicon.ico', async (req, res) => {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.sendFile(path.join(__dirname, 'public', 'favicon.ico'));
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
-app.use(session({
-    secret: 'amnas-bakery-semester-project',
-    resave: false,
-    saveUninitialized: false,
-    cookie: { httpOnly: true, sameSite: 'lax' }
+app.use(cookieSession({
+    name: 'amnas_session',
+    keys: [process.env.SESSION_SECRET || 'amnas-bakery-semester-project'],
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: !!process.env.VERCEL
 }));
+
+// Make sure the database is ready before any page runs (needed for serverless cold starts).
+app.use(async (req, res, next) => {
+    await db.init(bcrypt);
+    next();
+});
 
 // ---------- helpers available in every page ----------
 function money(n) {
@@ -53,7 +63,7 @@ function fmtDate(value) {
     const d = new Date(String(value).replace(' ', 'T') + 'Z');
     return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
-app.use((req, res, next) => {
+app.use(async (req, res, next) => {
     res.locals.loggedIn = !!req.session.userId;
     res.locals.money = money;
     res.locals.fmtDate = fmtDate;
@@ -73,56 +83,53 @@ function requireLogin(req, res, next) {
 function safeNext(value) {
     return ALLOWED_NEXT.includes(value) ? value : '/';
 }
-function favouriteIds(req) {
+async function favouriteIds(req) {
     if (!req.session.userId) { return []; }
-    return db.all('SELECT product_id FROM favourites WHERE user_id = ?', [req.session.userId]).map(r => r.product_id);
+    return (await db.all('SELECT product_id FROM favourites WHERE user_id = ?', [req.session.userId])).map(r => r.product_id);
 }
 function startSession(req, res, user, destination) {
-    req.session.regenerate(err => {
-        if (err) { return res.status(500).send('Could not start session.'); }
-        req.session.userId = user.id;
-        req.session.userName = user.full_name;
-        req.session.save(() => res.redirect(destination));
-    });
+    // The login lives in a signed cookie, so it works on every server instance.
+    req.session = { userId: user.id, userName: user.full_name };
+    res.redirect(destination);
 }
 
 // ---------- home ----------
 const VALID_TABLES = ['products', 'users', 'orders', 'order_items', 'addresses', 'favourites'];
-app.get('/', (req, res) => {
-    const products = db.all('SELECT * FROM products ORDER BY category, id');
+app.get('/', async (req, res) => {
+    const products = await db.all('SELECT * FROM products ORDER BY category, id');
     const categories = [...new Set(products.map(p => p.category))];
-    res.render('index', { pageTitle: 'Menu', active: 'home', products, categories, favs: favouriteIds(req) });
+    res.render('index', { pageTitle: 'Menu', active: 'home', products, categories, favs: await favouriteIds(req) });
 });
 
 // ---------- product details ----------
-app.get('/product/:id', (req, res) => {
-    const product = db.get('SELECT * FROM products WHERE id = ?', [parseInt(req.params.id, 10) || 0]);
+app.get('/product/:id', async (req, res) => {
+    const product = await db.get('SELECT * FROM products WHERE id = ?', [parseInt(req.params.id, 10) || 0]);
     if (!product) { return res.redirect('/'); }
-    const related = db.all('SELECT * FROM products WHERE category = ? AND id <> ? ORDER BY id LIMIT 4', [product.category, product.id]);
-    const favs = favouriteIds(req);
+    const related = await db.all('SELECT * FROM products WHERE category = ? AND id <> ? ORDER BY id LIMIT 4', [product.category, product.id]);
+    const favs = await favouriteIds(req);
     res.render('product', {
         pageTitle: product.name, active: 'home', product, related, favs, isFav: favs.includes(product.id)
     });
 });
 
 // ---------- favourites ----------
-app.post('/favourite', (req, res) => {
+app.post('/favourite', async (req, res) => {
     if (!req.session.userId) { return res.status(401).json({ login: true }); }
     const pid = parseInt(req.body.product_id, 10) || 0;
-    if (!db.get('SELECT id FROM products WHERE id = ?', [pid])) {
+    if (!await db.get('SELECT id FROM products WHERE id = ?', [pid])) {
         return res.status(404).json({ error: 'Product not found' });
     }
     const uid = req.session.userId;
-    if (db.get('SELECT id FROM favourites WHERE user_id = ? AND product_id = ?', [uid, pid])) {
-        db.run('DELETE FROM favourites WHERE user_id = ? AND product_id = ?', [uid, pid]);
+    if (await db.get('SELECT id FROM favourites WHERE user_id = ? AND product_id = ?', [uid, pid])) {
+        await db.run('DELETE FROM favourites WHERE user_id = ? AND product_id = ?', [uid, pid]);
         return res.json({ status: 'removed' });
     }
-    db.run('INSERT INTO favourites (user_id, product_id) VALUES (?, ?)', [uid, pid]);
+    await db.run('INSERT INTO favourites (user_id, product_id) VALUES (?, ?)', [uid, pid]);
     res.json({ status: 'added' });
 });
 
-app.get('/favourites', requireLogin, (req, res) => {
-    const items = db.all(
+app.get('/favourites', requireLogin, async (req, res) => {
+    const items = await db.all(
         'SELECT p.* FROM favourites f JOIN products p ON p.id = f.product_id WHERE f.user_id = ? ORDER BY f.id DESC',
         [req.session.userId]
     );
@@ -130,32 +137,32 @@ app.get('/favourites', requireLogin, (req, res) => {
 });
 
 // ---------- login / signup / logout ----------
-app.get('/login', (req, res) => {
+app.get('/login', async (req, res) => {
     const next = safeNext(req.query.next);
     if (req.session.userId) { return res.redirect(next); }
     res.render('login', { pageTitle: 'Login', next, error: '', email: '' });
 });
 
-app.post('/login', (req, res) => {
+app.post('/login', async (req, res) => {
     const next = safeNext(req.body.next);
     const email = String(req.body.email || '').trim().toLowerCase();
     const password = String(req.body.password || '');
     const fail = msg => res.render('login', { pageTitle: 'Login', next, error: msg, email });
 
     if (!email || !password) { return fail('Please enter your email and password.'); }
-    const user = db.get('SELECT id, full_name, password_hash FROM users WHERE email = ?', [email]);
+    const user = await db.get('SELECT id, full_name, password_hash FROM users WHERE email = ?', [email]);
     if (!user || !bcrypt.compareSync(password, user.password_hash)) {
         return fail('Incorrect email or password.');
     }
     startSession(req, res, user, next);
 });
 
-app.get('/signup', (req, res) => {
+app.get('/signup', async (req, res) => {
     if (req.session.userId) { return res.redirect('/profile'); }
     res.render('signup', { pageTitle: 'Sign Up', errors: [], form: { full_name: '', email: '', phone: '' } });
 });
 
-app.post('/signup', (req, res) => {
+app.post('/signup', async (req, res) => {
     const form = {
         full_name: String(req.body.full_name || '').trim(),
         email: String(req.body.email || '').trim().toLowerCase(),
@@ -170,7 +177,7 @@ app.post('/signup', (req, res) => {
     if (!PHONE_RE.test(form.phone)) { errors.push('Please enter a valid phone number (10 to 15 digits).'); }
     if (password.length < 6) { errors.push('Password must be at least 6 characters.'); }
     if (password !== confirm) { errors.push('Passwords do not match.'); }
-    if (!errors.length && db.get('SELECT id FROM users WHERE email = ?', [form.email])) {
+    if (!errors.length && await db.get('SELECT id FROM users WHERE email = ?', [form.email])) {
         errors.push('An account with this email already exists.');
     }
     if (errors.length) {
@@ -178,47 +185,48 @@ app.post('/signup', (req, res) => {
     }
 
     const hash = bcrypt.hashSync(password, 10);
-    const r = db.run('INSERT INTO users (full_name, email, phone, password_hash) VALUES (?, ?, ?, ?)',
+    const r = await db.run('INSERT INTO users (full_name, email, phone, password_hash) VALUES (?, ?, ?, ?)',
         [form.full_name, form.email, form.phone, hash]);
     startSession(req, res, { id: r.lastId, full_name: form.full_name }, '/profile');
 });
 
-app.get('/logout', (req, res) => {
-    req.session.destroy(() => res.redirect('/'));
+app.get('/logout', async (req, res) => {
+    req.session = null;
+    res.redirect('/');
 });
 
 // ---------- profile ----------
-function renderProfile(req, res, msg, error) {
+async function renderProfile(req, res, msg, error) {
     const uid = req.session.userId;
-    const user = db.get('SELECT full_name, email, phone, created_at FROM users WHERE id = ?', [uid]);
+    const user = await db.get('SELECT full_name, email, phone, created_at FROM users WHERE id = ?', [uid]);
     if (!user) { return res.redirect('/logout'); }
     res.render('profile', {
         pageTitle: 'My Profile', user, msg, error,
-        orderCount: db.get('SELECT COUNT(*) AS c FROM orders WHERE user_id = ?', [uid]).c,
-        favCount: db.get('SELECT COUNT(*) AS c FROM favourites WHERE user_id = ?', [uid]).c
+        orderCount: (await db.get('SELECT COUNT(*) AS c FROM orders WHERE user_id = ?', [uid])).c,
+        favCount: (await db.get('SELECT COUNT(*) AS c FROM favourites WHERE user_id = ?', [uid])).c
     });
 }
-app.get('/profile', requireLogin, (req, res) => renderProfile(req, res, '', ''));
-app.post('/profile', requireLogin, (req, res) => {
+app.get('/profile', requireLogin, async (req, res) => renderProfile(req, res, '', ''));
+app.post('/profile', requireLogin, async (req, res) => {
     const name = String(req.body.full_name || '').trim();
     const phone = String(req.body.phone || '').trim();
-    if (name.length < 2) { return renderProfile(req, res, '', 'Please enter your full name.'); }
-    if (!PHONE_RE.test(phone)) { return renderProfile(req, res, '', 'Please enter a valid phone number.'); }
-    db.run('UPDATE users SET full_name = ?, phone = ? WHERE id = ?', [name, phone, req.session.userId]);
+    if (name.length < 2) { return await renderProfile(req, res, '', 'Please enter your full name.'); }
+    if (!PHONE_RE.test(phone)) { return await renderProfile(req, res, '', 'Please enter a valid phone number.'); }
+    await db.run('UPDATE users SET full_name = ?, phone = ? WHERE id = ?', [name, phone, req.session.userId]);
     req.session.userName = name;
-    renderProfile(req, res, 'Profile updated.', '');
+    await renderProfile(req, res, 'Profile updated.', '');
 });
 
 // ---------- cart and checkout ----------
-function renderCart(req, res, errors, form) {
+async function renderCart(req, res, errors, form) {
     const addresses = req.session.userId
-        ? db.all('SELECT * FROM addresses WHERE user_id = ? ORDER BY id DESC', [req.session.userId])
+        ? await db.all('SELECT * FROM addresses WHERE user_id = ? ORDER BY id DESC', [req.session.userId])
         : [];
     res.render('cart', { pageTitle: 'Cart', active: '', errors, form, addresses });
 }
-app.get('/cart', (req, res) => renderCart(req, res, [], {}));
+app.get('/cart', async (req, res) => renderCart(req, res, [], {}));
 
-app.post('/cart', requireLogin, (req, res) => {
+app.post('/cart', requireLogin, async (req, res) => {
     const uid = req.session.userId;
     const form = {
         address_id: String(req.body.address_id || ''),
@@ -234,14 +242,14 @@ app.post('/cart', requireLogin, (req, res) => {
     const lines = [];
     let subtotal = 0;
     if (Array.isArray(raw)) {
-        raw.forEach(item => {
-            const prod = db.get('SELECT id, name, price FROM products WHERE id = ?', [parseInt(item && item.id, 10) || 0]);
+        for (const item of raw) {
+            const prod = await db.get('SELECT id, name, price FROM products WHERE id = ?', [parseInt(item && item.id, 10) || 0]);
             const qty = Math.max(1, Math.min(20, parseInt(item && item.qty, 10) || 1));
             if (prod) {
                 lines.push({ id: prod.id, name: prod.name, price: prod.price, qty });
                 subtotal += prod.price * qty;
             }
-        });
+        }
     }
     if (!lines.length) { errors.push('Your cart is empty.'); }
 
@@ -250,7 +258,7 @@ app.post('/cart', requireLogin, (req, res) => {
     let phone = form.phone.trim();
     const addressId = parseInt(form.address_id, 10) || 0;
     if (addressId > 0) {
-        const ad = db.get('SELECT address_line, city, phone FROM addresses WHERE id = ? AND user_id = ?', [addressId, uid]);
+        const ad = await db.get('SELECT address_line, city, phone FROM addresses WHERE id = ? AND user_id = ?', [addressId, uid]);
         if (ad) {
             addressText = ad.address_line + ', ' + ad.city;
             if (!phone) { phone = ad.phone; }
@@ -264,54 +272,56 @@ app.post('/cart', requireLogin, (req, res) => {
     if (!PHONE_RE.test(phone)) { errors.push('Please enter a valid phone number.'); }
     const notes = form.notes.trim().slice(0, 300);
 
-    if (errors.length) { return renderCart(req, res, errors, form); }
+    if (errors.length) { return await renderCart(req, res, errors, form); }
 
     // 3. Save the order
     const fee = subtotal >= FREE_DELIVERY_ABOVE ? 0 : DELIVERY_FEE;
     const total = subtotal + fee;
     try {
-        const orderId = db.transaction(() => {
-            const o = db.run(
+        const orderId = await db.transaction(async tx => {
+            const o = await tx.run(
                 'INSERT INTO orders (user_id, address_text, phone, notes, subtotal, delivery_fee, total) VALUES (?, ?, ?, ?, ?, ?, ?)',
                 [uid, addressText, phone, notes, subtotal, fee, total]
             );
-            lines.forEach(l => db.run(
-                'INSERT INTO order_items (order_id, product_id, product_name, price, qty) VALUES (?, ?, ?, ?, ?)',
-                [o.lastId, l.id, l.name, l.price, l.qty]
-            ));
+            for (const l of lines) {
+                await tx.run(
+                    'INSERT INTO order_items (order_id, product_id, product_name, price, qty) VALUES (?, ?, ?, ?, ?)',
+                    [o.lastId, l.id, l.name, l.price, l.qty]
+                );
+            }
             return o.lastId;
         });
         res.redirect('/orders?placed=' + orderId);
     } catch (err) {
         console.error(err);
-        renderCart(req, res, ['Sorry, we could not place your order. Please try again.'], form);
+        await renderCart(req, res, ['Sorry, we could not place your order. Please try again.'], form);
     }
 });
 
 // ---------- orders ----------
-app.get('/orders', requireLogin, (req, res) => {
-    const orders = db.all('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC', [req.session.userId]);
-    orders.forEach(o => {
-        o.items = db.all('SELECT product_name, price, qty FROM order_items WHERE order_id = ?', [o.id]);
-    });
+app.get('/orders', requireLogin, async (req, res) => {
+    const orders = await db.all('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC', [req.session.userId]);
+    for (const o of orders) {
+        o.items = await db.all('SELECT product_name, price, qty FROM order_items WHERE order_id = ?', [o.id]);
+    }
     res.render('orders', {
         pageTitle: 'My Orders', active: 'orders', orders, placed: parseInt(req.query.placed, 10) || 0
     });
 });
 
 // ---------- addresses ----------
-function renderAddresses(req, res, error, flash) {
-    const addresses = db.all('SELECT * FROM addresses WHERE user_id = ? ORDER BY id DESC', [req.session.userId]);
+async function renderAddresses(req, res, error, flash) {
+    const addresses = await db.all('SELECT * FROM addresses WHERE user_id = ? ORDER BY id DESC', [req.session.userId]);
     res.render('addresses', { pageTitle: 'Addresses', active: 'addresses', addresses, error, flash });
 }
-app.get('/addresses', requireLogin, (req, res) => {
+app.get('/addresses', requireLogin, async (req, res) => {
     const flash = req.query.saved ? 'Address saved.' : (req.query.deleted ? 'Address removed.' : '');
-    renderAddresses(req, res, '', flash);
+    await renderAddresses(req, res, '', flash);
 });
-app.post('/addresses', requireLogin, (req, res) => {
+app.post('/addresses', requireLogin, async (req, res) => {
     const uid = req.session.userId;
     if (req.body.action === 'delete') {
-        db.run('DELETE FROM addresses WHERE id = ? AND user_id = ?', [parseInt(req.body.id, 10) || 0, uid]);
+        await db.run('DELETE FROM addresses WHERE id = ? AND user_id = ?', [parseInt(req.body.id, 10) || 0, uid]);
         return res.redirect('/addresses?deleted=1');
     }
     let label = String(req.body.label || 'Home');
@@ -319,9 +329,9 @@ app.post('/addresses', requireLogin, (req, res) => {
     const city = String(req.body.city || '').trim();
     const phone = String(req.body.phone || '').trim();
     if (!['Home', 'Work', 'Other'].includes(label)) { label = 'Other'; }
-    if (line.length < 8 || city.length < 2) { return renderAddresses(req, res, 'Please enter a full address and city.', ''); }
-    if (!PHONE_RE.test(phone)) { return renderAddresses(req, res, 'Please enter a valid phone number.', ''); }
-    db.run('INSERT INTO addresses (user_id, label, address_line, city, phone) VALUES (?, ?, ?, ?, ?)', [uid, label, line, city, phone]);
+    if (line.length < 8 || city.length < 2) { return await renderAddresses(req, res, 'Please enter a full address and city.', ''); }
+    if (!PHONE_RE.test(phone)) { return await renderAddresses(req, res, 'Please enter a valid phone number.', ''); }
+    await db.run('INSERT INTO addresses (user_id, label, address_line, city, phone) VALUES (?, ?, ?, ?, ?)', [uid, label, line, city, phone]);
     res.redirect('/addresses?saved=1');
 });
 
@@ -333,15 +343,15 @@ function requireAdmin(req, res, next) {
     next();
 }
 
-app.get('/admin/login', (req, res) => {
+app.get('/admin/login', async (req, res) => {
     if (req.session.isAdmin) { return res.redirect('/admin'); }
     res.render('admin/login', { error: req.query.error || '' });
 });
 
-app.post('/admin/login', (req, res) => {
+app.post('/admin/login', async (req, res) => {
     const username = String(req.body.username || '').trim();
     const password = String(req.body.password || '');
-    const admin = db.get('SELECT * FROM admins WHERE username = ?', [username]);
+    const admin = await db.get('SELECT * FROM admins WHERE username = ?', [username]);
     if (!admin || !bcrypt.compareSync(password, admin.password_hash)) {
         return res.render('admin/login', { error: 'Invalid admin username or password.' });
     }
@@ -350,39 +360,41 @@ app.post('/admin/login', (req, res) => {
     res.redirect('/admin');
 });
 
-app.get('/admin/logout', (req, res) => {
+app.get('/admin/logout', async (req, res) => {
     req.session.isAdmin = false;
     req.session.adminUser = null;
     res.redirect('/admin/login');
 });
 
-app.get('/admin', requireAdmin, (req, res) => {
+app.get('/admin', requireAdmin, async (req, res) => {
     const activeTab = req.query.tab || 'database';
     const requestedTable = String(req.query.table || '').toLowerCase();
     const activeTable = VALID_TABLES.includes(requestedTable) ? requestedTable : 'products';
 
-    const totalRevenue = db.get('SELECT COALESCE(SUM(total), 0) AS rev FROM orders')?.rev || 0;
-    const totalOrders = db.get('SELECT COUNT(*) AS c FROM orders')?.c || 0;
-    const totalProducts = db.get('SELECT COUNT(*) AS c FROM products')?.c || 0;
-    const totalUsers = db.get('SELECT COUNT(*) AS c FROM users')?.c || 0;
+    const totalRevenue = (await db.get('SELECT COALESCE(SUM(total), 0) AS rev FROM orders'))?.rev || 0;
+    const totalOrders = (await db.get('SELECT COUNT(*) AS c FROM orders'))?.c || 0;
+    const totalProducts = (await db.get('SELECT COUNT(*) AS c FROM products'))?.c || 0;
+    const totalUsers = (await db.get('SELECT COUNT(*) AS c FROM users'))?.c || 0;
 
-    const tableCounts = VALID_TABLES.map(name => {
-        const row = db.get(`SELECT COUNT(*) AS c FROM ${name}`);
-        return { name, count: row ? row.c : 0 };
-    });
+    const tableCounts = [];
+    for (const name of VALID_TABLES) {
+        const row = await db.get(`SELECT COUNT(*) AS c FROM ${name}`);
+        tableCounts.push({ name, count: row ? row.c : 0 });
+    }
 
-    const rows = db.all(`SELECT * FROM ${activeTable} ORDER BY id DESC LIMIT 100`);
+    const rows = await db.all(`SELECT * FROM ${activeTable} ORDER BY id DESC LIMIT 100`);
 
-    const ordersRaw = db.all(`
+    const ordersRaw = await db.all(`
         SELECT o.*, u.full_name AS customer_name
         FROM orders o
         LEFT JOIN users u ON o.user_id = u.id
         ORDER BY o.id DESC
     `);
-    const allOrders = ordersRaw.map(o => {
-        const items = db.all('SELECT * FROM order_items WHERE order_id = ?', [o.id]);
-        return { ...o, items };
-    });
+    const allOrders = [];
+    for (const o of ordersRaw) {
+        const items = await db.all('SELECT * FROM order_items WHERE order_id = ?', [o.id]);
+        allOrders.push({ ...o, items });
+    }
 
     res.render('admin/dashboard', {
         adminUser: req.session.adminUser || 'Admin',
@@ -397,21 +409,21 @@ app.get('/admin', requireAdmin, (req, res) => {
     });
 });
 
-app.post('/admin/order-status', requireAdmin, (req, res) => {
+app.post('/admin/order-status', requireAdmin, async (req, res) => {
     const orderId = parseInt(req.body.order_id, 10) || 0;
     const status = String(req.body.status || 'Pending');
     if (['Pending', 'Confirmed', 'Delivered', 'Cancelled'].includes(status)) {
-        db.run('UPDATE orders SET status = ? WHERE id = ?', [status, orderId]);
+        await db.run('UPDATE orders SET status = ? WHERE id = ?', [status, orderId]);
     }
     res.redirect('/admin?tab=orders&updated=1');
 });
 
-app.post('/admin/change-password', requireAdmin, (req, res) => {
+app.post('/admin/change-password', requireAdmin, async (req, res) => {
     const oldPass = String(req.body.old_password || '');
     const newPass = String(req.body.new_password || '');
     const confirmPass = String(req.body.confirm_password || '');
 
-    const admin = db.get('SELECT * FROM admins WHERE username = ?', [req.session.adminUser]);
+    const admin = await db.get('SELECT * FROM admins WHERE username = ?', [req.session.adminUser]);
     if (!admin || !bcrypt.compareSync(oldPass, admin.password_hash)) {
         return res.redirect('/admin?tab=security&err=' + encodeURIComponent('Current password was incorrect.'));
     }
@@ -423,12 +435,12 @@ app.post('/admin/change-password', requireAdmin, (req, res) => {
     }
 
     const newHash = bcrypt.hashSync(newPass, 10);
-    db.run('UPDATE admins SET password_hash = ? WHERE username = ?', [newHash, req.session.adminUser]);
+    await db.run('UPDATE admins SET password_hash = ? WHERE username = ?', [newHash, req.session.adminUser]);
     res.redirect('/admin?tab=security&saved=1');
 });
 
 // Protect /database route so it is strictly for authenticated admins only
-app.get('/database', (req, res) => {
+app.get('/database', async (req, res) => {
     if (!req.session.isAdmin) {
         return res.redirect('/admin/login');
     }
@@ -436,29 +448,20 @@ app.get('/database', (req, res) => {
 });
 
 // ---------- not found ----------
-app.use((req, res) => {
+app.use(async (req, res) => {
     res.status(404).render('notfound', { pageTitle: 'Page not found', active: '' });
 });
 
-db.init().then(() => {
-    // Ensure admins table and default admin exist
-    db.run(`CREATE TABLE IF NOT EXISTS admins (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT NOT NULL UNIQUE,
-        password_hash TEXT NOT NULL,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-    )`);
-    const existingAdmin = db.get('SELECT id FROM admins WHERE username = ?', ['admin']);
-    if (!existingAdmin) {
-        const hash = bcrypt.hashSync('admin123', 10);
-        db.run('INSERT INTO admins (username, password_hash) VALUES (?, ?)', ['admin', hash]);
-        console.log('Default admin created: username="admin", password="admin123"');
-    }
-
-    app.listen(PORT, () => {
-        console.log("Amna's Bakery is running at http://localhost:" + PORT);
+// On Vercel the app is exported and Vercel runs it. On your computer it listens on a port.
+if (require.main === module) {
+    db.init(bcrypt).then(() => {
+        app.listen(PORT, () => {
+            console.log("Amna's Bakery is running at http://localhost:" + PORT);
+        });
+    }).catch(err => {
+        console.error('Could not start the server:', err);
+        process.exit(1);
     });
-}).catch(err => {
-    console.error('Could not start the server:', err);
-    process.exit(1);
-});
+}
+
+module.exports = app;
