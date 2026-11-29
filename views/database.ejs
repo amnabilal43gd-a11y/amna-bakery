@@ -1,0 +1,89 @@
+<%- include('partials/header') %>
+
+<section class="container page">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+        <div>
+            <h1 class="page-title" style="margin:0;">SQL Database Viewer</h1>
+            <p class="muted small" style="margin-top:4px;">
+                <i class="fa-solid fa-database"></i> Database engine: <strong>SQLite (SQL)</strong> |
+                File location: <code>data/amnas_bakery.db</code>
+            </p>
+        </div>
+        <a href="/" class="btn ghost small"><i class="fa-solid fa-arrow-left"></i> Back to Bakery</a>
+    </div>
+
+    <!-- Summary cards -->
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:12px; margin-bottom:24px;">
+        <% tables.forEach(function(t) { %>
+            <a href="/database?table=<%= t.name %>" class="card" style="padding:14px; text-decoration:none; color:inherit; border: <%= activeTable === t.name ? '2px solid var(--gold)' : '1px solid #eee' %>; border-radius:12px; transition:transform .15s;">
+                <div style="font-size:0.8rem; text-transform:uppercase; color:var(--muted); font-weight:600;"><%= t.name %></div>
+                <div style="font-size:1.6rem; font-weight:700; color:var(--gold-dark); margin-top:4px;"><%= t.count %></div>
+                <div style="font-size:0.75rem; color:var(--muted);">records</div>
+            </a>
+        <% }); %>
+    </div>
+
+    <!-- Active Table Data -->
+    <article class="card" style="padding:20px; overflow-x:auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+            <h2 style="font-size:1.2rem; margin:0;">
+                Table: <span style="color:var(--gold-dark); font-family:monospace;">SELECT * FROM <%= activeTable %></span>
+            </h2>
+            <span class="muted small"><%= rows.length %> row(s) returned</span>
+        </div>
+
+        <% if (!rows || rows.length === 0) { %>
+            <div class="empty-note" style="padding:30px;">
+                <i class="fa-solid fa-inbox" style="font-size:2rem; color:#ccc; display:block; margin-bottom:8px;"></i>
+                This table is currently empty.
+            </div>
+        <% } else { %>
+            <table style="width:100%; border-collapse:collapse; font-size:0.88rem; text-align:left;">
+                <thead>
+                    <tr style="background:#f6f3ea; border-bottom:2px solid #e2dac7;">
+                        <% Object.keys(rows[0]).forEach(function(col) { %>
+                            <th style="padding:10px 12px; font-weight:600;"><%= col %></th>
+                        <% }); %>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% rows.forEach(function(r, idx) { %>
+                        <tr style="border-bottom:1px solid #eee; background:<%= idx % 2 === 0 ? '#fff' : '#faf9f6' %>;">
+                            <% Object.keys(r).forEach(function(col) { %>
+                                <td style="padding:9px 12px; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                                    <% if (col === 'image' && r[col]) { %>
+                                        <div style="display:flex; align-items:center; gap:8px;">
+                                            <img src="<%= r[col] %>" alt="" style="width:28px; height:28px; object-fit:cover; border-radius:4px;">
+                                            <span style="font-size:0.78rem; font-family:monospace;"><%= r[col] %></span>
+                                        </div>
+                                    <% } else if (col === 'password_hash') { %>
+                                        <span style="font-size:0.75rem; color:#888; font-family:monospace;">[hashed with bcrypt]</span>
+                                    <% } else { %>
+                                        <%= r[col] !== null ? r[col] : 'NULL' %>
+                                    <% } %>
+                                </td>
+                            <% }); %>
+                        </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        <% } %>
+    </article>
+
+    <!-- Explanation Box -->
+    <div class="card" style="margin-top:24px; padding:20px; background:#fbfbf9; border-left:4px solid var(--gold);">
+        <h3 style="margin-top:0; font-size:1.05rem;"><i class="fa-solid fa-circle-info" style="color:var(--gold);"></i> How does this website use the SQL database?</h3>
+        <p style="font-size:0.9rem; color:#555; line-height:1.6; margin-bottom:8px;">
+            This website is powered by a standard <strong>SQLite</strong> relational SQL database:
+        </p>
+        <ul style="font-size:0.88rem; color:#555; line-height:1.7; padding-left:20px; margin:0;">
+            <li><strong>Database File:</strong> <code>data/amnas_bakery.db</code> — a single, portable SQL file created from <code>database.sql</code>.</li>
+            <li><strong>Connection Helper:</strong> <code>db.js</code> — manages SQL queries such as <code>db.all('SELECT ...')</code> and <code>db.run('INSERT ...')</code>.</li>
+            <li><strong>Tables:</strong> <code>products</code>, <code>users</code>, <code>orders</code>, <code>order_items</code>, <code>addresses</code>, and <code>favourites</code>.</li>
+            <li><strong>Live Updates:</strong> Whenever you sign up, edit an address, or place an order on the site, new rows are stored directly in this SQL database in real time.</li>
+        </ul>
+    </div>
+</section>
+
+<%- include('partials/footer') %>
+

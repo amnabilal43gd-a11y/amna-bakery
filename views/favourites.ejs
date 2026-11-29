@@ -1,0 +1,16 @@
+<%- include('partials/header') %>
+
+<section class="container page">
+    <h1 class="page-title">My Favourites</h1>
+    <div class="product-grid" id="favGrid" data-favpage="1" <%= items.length ? '' : 'hidden' %>>
+        <% items.forEach(function (p) { %><%- include('partials/product_card', { p: p, favs: favs }) %><% }); %>
+    </div>
+    <div class="empty-box" id="favEmpty" <%= items.length ? 'hidden' : '' %>>
+        <i class="fa-regular fa-heart"></i>
+        <h3>No favourites yet</h3>
+        <p>Tap the heart on any item to save it here.</p>
+        <a class="btn" href="/#menu">Browse the menu</a>
+    </div>
+</section>
+
+<%- include('partials/footer') %>

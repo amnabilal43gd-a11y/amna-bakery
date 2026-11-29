@@ -1,0 +1,63 @@
+<%- include('partials/header') %>
+
+<section class="container page">
+    <h1 class="page-title">My Addresses</h1>
+    <% if (flash) { %><div class="alert success"><%= flash %></div><% } %>
+    <% if (error) { %><div class="alert error"><%= error %></div><% } %>
+
+    <div class="profile-layout">
+        <div>
+            <% if (!addresses.length) { %>
+                <div class="empty-box">
+                    <i class="fa-solid fa-location-dot"></i>
+                    <h3>No saved addresses</h3>
+                    <p>Add an address and pick it at checkout.</p>
+                </div>
+            <% } %>
+            <% addresses.forEach(function (ad) { %>
+                <article class="card address-card">
+                    <div>
+                        <span class="tag"><%= ad.label %></span>
+                        <p class="addr-line"><%= ad.address_line %>, <%= ad.city %></p>
+                        <p class="muted small"><i class="fa-solid fa-phone"></i> <%= ad.phone %></p>
+                    </div>
+                    <form method="post" action="/addresses" onsubmit="return confirm('Remove this address?');">
+                        <input type="hidden" name="action" value="delete">
+                        <input type="hidden" name="id" value="<%= ad.id %>">
+                        <button type="submit" class="icon-btn danger" aria-label="Delete address"><i class="fa-regular fa-trash-can"></i></button>
+                    </form>
+                </article>
+            <% }); %>
+        </div>
+
+        <div class="card">
+            <h2 class="card-title">Add new address</h2>
+            <form method="post" action="/addresses" novalidate>
+                <input type="hidden" name="action" value="add">
+                <div class="field">
+                    <label for="label">Label</label>
+                    <select name="label" id="label">
+                        <option>Home</option>
+                        <option>Work</option>
+                        <option>Other</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="address_line">Address</label>
+                    <input type="text" name="address_line" id="address_line" placeholder="House, street, area" required>
+                </div>
+                <div class="field">
+                    <label for="city">City</label>
+                    <input type="text" name="city" id="city" placeholder="City" required>
+                </div>
+                <div class="field">
+                    <label for="phone">Phone</label>
+                    <input type="tel" name="phone" id="phone" placeholder="03XX XXXXXXX" required>
+                </div>
+                <button type="submit" class="btn">Save address</button>
+            </form>
+        </div>
+    </div>
+</section>
+
+<%- include('partials/footer') %>

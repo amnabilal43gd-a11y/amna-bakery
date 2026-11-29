@@ -1,0 +1,28 @@
+<%
+    const discount = (p.old_price && p.old_price > p.price) ? Math.round((1 - p.price / p.old_price) * 100) + '% OFF' : '';
+    const isFav = favs.includes(p.id);
+%>
+<article class="product-card" data-category="<%= p.category %>" data-search="<%= (p.name + ' ' + p.description).toLowerCase() %>">
+    <a class="pc-img" href="/product/<%= p.id %>">
+        <% if (discount) { %><span class="ribbon"><%= discount %></span><% } %>
+        <img src="<%= p.image %>" alt="<%= p.name %>" loading="lazy">
+    </a>
+    <button type="button" class="fav-btn <%= isFav ? 'active' : '' %>" data-id="<%= p.id %>" aria-label="Toggle favourite">
+        <i class="<%= isFav ? 'fa-solid' : 'fa-regular' %> fa-heart"></i>
+    </button>
+    <div class="pc-body">
+        <h3 class="pc-name"><a href="/product/<%= p.id %>"><%= p.name %></a></h3>
+        <p class="pc-desc"><%= p.description %></p>
+        <div class="pc-foot">
+            <div class="price">
+                <span class="now"><%= money(p.price) %></span>
+                <% if (discount) { %><span class="old"><%= money(p.old_price) %></span><% } %>
+            </div>
+            <button type="button" class="btn btn-sm add-to-cart"
+                    data-id="<%= p.id %>" data-name="<%= p.name %>"
+                    data-price="<%= p.price %>" data-image="<%= p.image %>">
+                <i class="fa-solid fa-plus"></i> Add
+            </button>
+        </div>
+    </div>
+</article>

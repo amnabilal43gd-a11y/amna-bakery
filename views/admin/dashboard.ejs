@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Amna's Bakery</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32.png?v=4">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16.png?v=4">
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png?v=4">
+    <link rel="shortcut icon" href="/favicon.ico?v=4">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body {
+            background: #0f172a;
+            color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+        }
+        /* Sidebar */
+        aside.sidebar {
+            width: 250px;
+            background: #1e293b;
+            border-right: 1px solid #334155;
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0; bottom: 0; left: 0;
+            z-index: 100;
+        }
+        .brand {
+            padding: 22px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid #334155;
+        }
+        .brand-icon {
+            width: 36px; height: 36px;
+            background: #facc15;
+            color: #0f172a;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+        }
+        .brand-name { font-weight: 700; font-size: 1.05rem; color: #fff; }
+        .brand-name span { color: #facc15; font-size: 0.75rem; display: block; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+        .nav-menu { list-style: none; padding: 16px 10px; flex: 1; }
+        .nav-item a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 14px;
+            border-radius: 8px;
+            color: #94a3b8;
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all .15s;
+            margin-bottom: 4px;
+        }
+        .nav-item a:hover { background: #334155; color: #fff; }
+        .nav-item a.active { background: #facc15; color: #0f172a; font-weight: 700; }
+        .nav-item a.active i { color: #0f172a; }
+        .nav-item a i { width: 18px; text-align: center; }
+        .sidebar-foot {
+            padding: 16px 14px;
+            border-top: 1px solid #334155;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .btn-side {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 9px 12px;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all .15s;
+        }
+        .btn-logout { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
+        .btn-logout:hover { background: #ef4444; color: #fff; }
+        .btn-store { background: #334155; color: #cbd5e1; }
+        .btn-store:hover { background: #475569; color: #fff; }
+
+        /* Main Content */
+        main.main {
+            margin-left: 250px;
+            flex: 1;
+            padding: 28px 36px 60px;
+            max-width: 1400px;
+        }
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+            gap: 14px;
+        }
+        .page-heading h1 { font-size: 1.6rem; color: #fff; font-weight: 700; }
+        .page-heading p { color: #94a3b8; font-size: 0.85rem; margin-top: 2px; }
+        .admin-user {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #1e293b;
+            padding: 8px 14px;
+            border-radius: 999px;
+            border: 1px solid #334155;
+            font-size: 0.85rem;
+            color: #cbd5e1;
+        }
+        .admin-user i { color: #22c55e; }
+
+        /* Stat Cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+        .stat-card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .stat-icon {
+            width: 48px; height: 48px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+        .stat-icon.gold { background: rgba(250, 204, 21, 0.15); color: #facc15; }
+        .stat-icon.green { background: rgba(34, 197, 94, 0.15); color: #22c55e; }
+        .stat-icon.blue { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
+        .stat-icon.purple { background: rgba(168, 85, 247, 0.15); color: #c084fc; }
+        .stat-info .num { font-size: 1.5rem; font-weight: 700; color: #fff; }
+        .stat-info .lbl { font-size: 0.8rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+
+        /* Cards & Content */
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .card-title { font-size: 1.15rem; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
+
+        /* Table tabs */
+        .table-pills {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        .table-pill {
+            background: #0f172a;
+            color: #94a3b8;
+            border: 1px solid #334155;
+            padding: 8px 14px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all .15s;
+        }
+        .table-pill:hover { border-color: #64748b; color: #fff; }
+        .table-pill.active { background: #facc15; color: #0f172a; border-color: #facc15; font-weight: 700; }
+        .table-pill .count {
+            background: rgba(0, 0, 0, 0.25);
+            padding: 2px 6px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+        }
+
+        /* SQL table */
+        .table-wrap { overflow-x: auto; }
+        table.data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+            text-align: left;
+        }
+        table.data-table th {
+            background: #0f172a;
+            color: #cbd5e1;
+            padding: 12px 14px;
+            border-bottom: 2px solid #334155;
+            font-weight: 600;
+        }
+        table.data-table td {
+            padding: 12px 14px;
+            border-bottom: 1px solid #334155;
+            color: #e2e8f0;
+            vertical-align: middle;
+        }
+        table.data-table tr:hover { background: rgba(255, 255, 255, 0.02); }
+        .thumb-img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; }
+
+        /* Status Badge */
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .status-Pending { background: rgba(234, 179, 8, 0.2); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.4); }
+        .status-Confirmed { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); }
+        .status-Delivered { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); }
+        .status-Cancelled { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+
+        /* Form elements */
+        .select-status {
+            background: #0f172a;
+            color: #fff;
+            border: 1px solid #334155;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            outline: none;
+        }
+        .btn-update {
+            background: #facc15;
+            color: #0f172a;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-update:hover { background: #eab308; }
+
+        .query-box {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-family: monospace;
+            font-size: 0.84rem;
+            color: #38bdf8;
+            margin-bottom: 16px;
+        }
+        .query-box span { color: #94a3b8; }
+
+        /* Alerts */
+        .alert-success {
+            background: rgba(34, 197, 94, 0.15);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            color: #86efac;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .alert-error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Password Form */
+        .form-row { max-width: 440px; margin-bottom: 14px; }
+        .form-row label { display: block; font-size: 0.84rem; color: #cbd5e1; margin-bottom: 6px; font-weight: 600; }
+        .form-row input {
+            width: 100%;
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #fff;
+            padding: 10px 12px;
+            border-radius: 8px;
+            outline: none;
+        }
+        .form-row input:focus { border-color: #facc15; }
+
+        @media (max-width: 860px) {
+            aside.sidebar { width: 70px; }
+            aside.sidebar .brand-name, aside.sidebar .nav-item span, aside.sidebar .btn-side span { display: none; }
+            main.main { margin-left: 70px; padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon"><i class="fa-solid fa-cake-candles"></i></div>
+            <div class="brand-name">Amna's Admin <span>Database Portal</span></div>
+        </div>
+
+        <ul class="nav-menu">
+            <li class="nav-item">
+                <a href="/admin?tab=database" class="<%= activeTab === 'database' ? 'active' : '' %>">
+                    <i class="fa-solid fa-database"></i>
+                    <span>Database Tables</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="/admin?tab=orders" class="<%= activeTab === 'orders' ? 'active' : '' %>">
+                    <i class="fa-solid fa-receipt"></i>
+                    <span>Manage Orders</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="/admin?tab=security" class="<%= activeTab === 'security' ? 'active' : '' %>">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span>Change Password</span>
+                </a>
+            </li>
+        </ul>
+
+        <div class="sidebar-foot">
+            <a href="/" target="_blank" class="btn-side btn-store">
+                <i class="fa-solid fa-store"></i> <span>View Store</span>
+            </a>
+            <a href="/admin/logout" class="btn-side btn-logout">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i> <span>Log Out</span>
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+        <div class="topbar">
+            <div class="page-heading">
+                <h1>Private Database & Admin Control</h1>
+                <p>Authenticated access to SQLite database (<code>data/amnas_bakery.db</code>)</p>
+            </div>
+            <div class="admin-user">
+                <i class="fa-solid fa-circle"></i> Logged in as: <strong><%= adminUser %></strong>
+            </div>
+        </div>
+
+        <% if (successMsg) { %>
+            <div class="alert-success"><i class="fa-solid fa-circle-check"></i> <%= successMsg %></div>
+        <% } %>
+        <% if (errorMsg) { %>
+            <div class="alert-error"><i class="fa-solid fa-triangle-exclamation"></i> <%= errorMsg %></div>
+        <% } %>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon green"><i class="fa-solid fa-money-bill-wave"></i></div>
+                <div class="stat-info">
+                    <div class="num"><%= money(stats.totalRevenue) %></div>
+                    <div class="lbl">Total Revenue</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon gold"><i class="fa-solid fa-receipt"></i></div>
+                <div class="stat-info">
+                    <div class="num"><%= stats.totalOrders %></div>
+                    <div class="lbl">Total Orders</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon blue"><i class="fa-solid fa-cake-candles"></i></div>
+                <div class="stat-info">
+                    <div class="num"><%= stats.totalProducts %></div>
+                    <div class="lbl">Products in DB</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon purple"><i class="fa-solid fa-users"></i></div>
+                <div class="stat-info">
+                    <div class="num"><%= stats.totalUsers %></div>
+                    <div class="lbl">Registered Users</div>
+                </div>
+            </div>
+        </div>
+
+        <% if (activeTab === 'database') { %>
+            <!-- Database Tab -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-table-cells"></i> Database Tables Explorer</div>
+                    <span style="font-size:0.8rem; color:#94a3b8;">Engine: SQLite 3</span>
+                </div>
+
+                <!-- Table Pills -->
+                <div class="table-pills">
+                    <% tables.forEach(function(t) { %>
+                        <a href="/admin?tab=database&table=<%= t.name %>" class="table-pill <%= activeTable === t.name ? 'active' : '' %>">
+                            <i class="fa-solid fa-table"></i> <%= t.name %>
+                            <span class="count"><%= t.count %></span>
+                        </a>
+                    <% }); %>
+                </div>
+
+                <div class="query-box">
+                    <span>Query:</span> SELECT * FROM <%= activeTable %> ORDER BY id DESC LIMIT 100;
+                </div>
+
+                <% if (!rows || rows.length === 0) { %>
+                    <p style="text-align:center; color:#64748b; padding:30px;">No rows in table <code><%= activeTable %></code></p>
+                <% } else { %>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <% Object.keys(rows[0]).forEach(function(col) { %>
+                                        <th><%= col %></th>
+                                    <% }); %>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% rows.forEach(function(r) { %>
+                                    <tr>
+                                        <% Object.keys(r).forEach(function(col) { %>
+                                            <td>
+                                                <% if (col === 'image' && r[col]) { %>
+                                                    <div style="display:flex; align-items:center; gap:8px;">
+                                                        <img src="<%= r[col] %>" alt="" class="thumb-img">
+                                                        <span style="font-family:monospace; font-size:0.8rem;"><%= r[col] %></span>
+                                                    </div>
+                                                <% } else if (col === 'password_hash') { %>
+                                                    <span style="font-family:monospace; color:#64748b; font-size:0.75rem;">[hashed]</span>
+                                                <% } else if (col === 'price' || col === 'subtotal' || col === 'total') { %>
+                                                    <strong><%= money(r[col]) %></strong>
+                                                <% } else { %>
+                                                    <%= r[col] !== null ? r[col] : 'NULL' %>
+                                                <% } %>
+                                            </td>
+                                        <% }); %>
+                                    </tr>
+                                <% }); %>
+                            </tbody>
+                        </table>
+                    </div>
+                <% } %>
+            </div>
+        <% } else if (activeTab === 'orders') { %>
+            <!-- Orders Management Tab -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-clipboard-list"></i> Customer Orders</div>
+                    <span style="font-size:0.82rem; color:#94a3b8;"><%= allOrders.length %> total order(s)</span>
+                </div>
+
+                <% if (allOrders.length === 0) { %>
+                    <p style="text-align:center; color:#64748b; padding:30px;">No customer orders placed yet.</p>
+                <% } else { %>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Order #</th>
+                                    <th>Customer / Phone</th>
+                                    <th>Address</th>
+                                    <th>Items Ordered</th>
+                                    <th>Total</th>
+                                    <th>Current Status</th>
+                                    <th>Update Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% allOrders.forEach(function(o) { %>
+                                    <tr>
+                                        <td><strong>#<%= o.id %></strong><br><small style="color:#64748b;"><%= fmtDate(o.created_at) %></small></td>
+                                        <td><strong><%= o.customer_name || 'User #' + o.user_id %></strong><br><small style="color:#94a3b8;"><i class="fa-solid fa-phone"></i> <%= o.phone %></small></td>
+                                        <td><small><%= o.address_text %></small></td>
+                                        <td>
+                                            <ul style="list-style:none; font-size:0.82rem;">
+                                                <% o.items.forEach(function(it) { %>
+                                                    <li><%= it.qty %>x <%= it.product_name %> (<%= money(it.price * it.qty) %>)</li>
+                                                <% }); %>
+                                            </ul>
+                                        </td>
+                                        <td><strong><%= money(o.total) %></strong><br><small style="color:#64748b;"><%= o.payment_method %></small></td>
+                                        <td><span class="status-badge status-<%= o.status %>"><%= o.status %></span></td>
+                                        <td>
+                                            <form method="POST" action="/admin/order-status" style="display:flex; gap:6px;">
+                                                <input type="hidden" name="order_id" value="<%= o.id %>">
+                                                <select name="status" class="select-status">
+                                                    <option value="Pending" <%= o.status === 'Pending' ? 'selected' : '' %>>Pending</option>
+                                                    <option value="Confirmed" <%= o.status === 'Confirmed' ? 'selected' : '' %>>Confirmed</option>
+                                                    <option value="Delivered" <%= o.status === 'Delivered' ? 'selected' : '' %>>Delivered</option>
+                                                    <option value="Cancelled" <%= o.status === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
+                                                </select>
+                                                <button type="submit" class="btn-update">Save</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                <% }); %>
+                            </tbody>
+                        </table>
+                    </div>
+                <% } %>
+            </div>
+        <% } else if (activeTab === 'security') { %>
+            <!-- Security / Password Change Tab -->
+            <div class="card" style="max-width: 600px;">
+                <div class="card-header">
+                    <div class="card-title"><i class="fa-solid fa-key"></i> Change Admin Password</div>
+                </div>
+                <p style="color:#94a3b8; font-size:0.85rem; margin-bottom:20px;">
+                    Set a new private password for the admin account to keep your database secure.
+                </p>
+
+                <form method="POST" action="/admin/change-password">
+                    <div class="form-row">
+                        <label for="old_password">Current Password</label>
+                        <input type="password" id="old_password" name="old_password" required placeholder="Enter current password">
+                    </div>
+                    <div class="form-row">
+                        <label for="new_password">New Password</label>
+                        <input type="password" id="new_password" name="new_password" required minlength="6" placeholder="Enter new password (min 6 chars)">
+                    </div>
+                    <div class="form-row">
+                        <label for="confirm_password">Confirm New Password</label>
+                        <input type="password" id="confirm_password" name="confirm_password" required placeholder="Confirm new password">
+                    </div>
+                    <button type="submit" class="btn-update" style="padding:10px 20px; font-size:0.9rem; margin-top:8px;">
+                        <i class="fa-solid fa-check"></i> Update Password
+                    </button>
+                </form>
+            </div>
+        <% } %>
+    </main>
+</body>
+</html>
+

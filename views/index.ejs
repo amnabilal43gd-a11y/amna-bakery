@@ -1,0 +1,37 @@
+<%- include('partials/header') %>
+
+<section class="hero" id="hero" aria-label="Offers">
+    <div class="slides">
+        <a class="slide active" href="#menu" style="background-image:url('/images/banners/banner1.png')" aria-label="Banner 1"></a>
+        <a class="slide" href="#menu" style="background-image:url('/images/banners/banner2.png')" aria-label="Banner 2"></a>
+        <a class="slide" href="#menu" style="background-image:url('/images/banners/banner3.png')" aria-label="Banner 3"></a>
+    </div>
+    <button type="button" class="slide-nav prev" id="slidePrev" aria-label="Previous slide"><i class="fa-solid fa-chevron-left"></i></button>
+    <button type="button" class="slide-nav next" id="slideNext" aria-label="Next slide"><i class="fa-solid fa-chevron-right"></i></button>
+    <div class="dots" id="slideDots"></div>
+</section>
+
+<section class="menu-bar" id="menu">
+    <div class="container menu-bar-inner">
+        <div class="tabs" id="tabs" role="tablist">
+            <button type="button" class="tab active" data-cat="all">All</button>
+            <% categories.forEach(function (c) { %>
+                <button type="button" class="tab" data-cat="<%= c %>"><%= c %></button>
+            <% }); %>
+        </div>
+        <label class="search-box">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="search" id="menuSearch" placeholder="Search for cakes, cookies..." autocomplete="off">
+        </label>
+    </div>
+</section>
+
+<section class="container section">
+    <h2 class="section-title" id="menuTitle">All Items</h2>
+    <div class="product-grid" id="productGrid">
+        <% products.forEach(function (p) { %><%- include('partials/product_card', { p: p, favs: favs }) %><% }); %>
+    </div>
+    <p class="empty-note" id="noResults" hidden>No items match your search.</p>
+</section>
+
+<%- include('partials/footer') %>

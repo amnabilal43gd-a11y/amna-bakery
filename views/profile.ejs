@@ -1,0 +1,46 @@
+<%- include('partials/header') %>
+
+<section class="container page">
+    <h1 class="page-title">My Profile</h1>
+    <div class="profile-layout">
+        <aside class="card profile-side">
+            <div class="avatar"><%= user.full_name.charAt(0).toUpperCase() %></div>
+            <h2><%= user.full_name %></h2>
+            <p class="muted"><%= user.email %></p>
+            <p class="muted small">Member since <%= new Date(user.created_at.replace(' ', 'T') + 'Z').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) %></p>
+            <div class="stats">
+                <a href="/orders"><strong><%= orderCount %></strong><span>Orders</span></a>
+                <a href="/favourites"><strong><%= favCount %></strong><span>Favourites</span></a>
+            </div>
+            <ul class="side-links">
+                <li><a href="/orders"><i class="fa-solid fa-receipt"></i> My Orders</a></li>
+                <li><a href="/favourites"><i class="fa-regular fa-heart"></i> Favourites</a></li>
+                <li><a href="/addresses"><i class="fa-solid fa-location-dot"></i> Addresses</a></li>
+                <li><a href="/logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a></li>
+            </ul>
+        </aside>
+
+        <div class="card">
+            <h2 class="card-title">Account details</h2>
+            <% if (msg) { %><div class="alert success"><%= msg %></div><% } %>
+            <% if (error) { %><div class="alert error"><%= error %></div><% } %>
+            <form method="post" action="/profile" novalidate>
+                <div class="field">
+                    <label for="full_name">Full name</label>
+                    <input type="text" id="full_name" name="full_name" value="<%= user.full_name %>" required>
+                </div>
+                <div class="field">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" value="<%= user.email %>" disabled>
+                </div>
+                <div class="field">
+                    <label for="phone">Phone</label>
+                    <input type="tel" id="phone" name="phone" value="<%= user.phone %>" required>
+                </div>
+                <button type="submit" class="btn">Save changes</button>
+            </form>
+        </div>
+    </div>
+</section>
+
+<%- include('partials/footer') %>

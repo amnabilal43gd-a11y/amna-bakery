@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login | Amna's Bakery</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32.png?v=4">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16.png?v=4">
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png?v=4">
+    <link rel="shortcut icon" href="/favicon.ico?v=4">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body {
+            background: #0f172a;
+            color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .login-card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 420px;
+            padding: 36px 32px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(234, 179, 8, 0.15);
+            color: #facc15;
+            border: 1px solid rgba(234, 179, 8, 0.3);
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+        }
+        h1 { font-size: 1.6rem; font-weight: 700; color: #fff; margin-bottom: 6px; }
+        p.subtitle { color: #94a3b8; font-size: 0.88rem; margin-bottom: 24px; }
+        .form-group { margin-bottom: 18px; }
+        label { display: block; font-size: 0.82rem; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; }
+        .input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .input-wrap i {
+            position: absolute;
+            left: 14px;
+            color: #64748b;
+            font-size: 0.95rem;
+        }
+        input {
+            width: 100%;
+            padding: 12px 14px 12px 40px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color .2s;
+        }
+        input:focus { border-color: #facc15; box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.15); }
+        .btn-submit {
+            width: 100%;
+            background: #facc15;
+            color: #0f172a;
+            border: none;
+            border-radius: 10px;
+            padding: 12px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background .2s, transform .1s;
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-submit:hover { background: #eab308; }
+        .btn-submit:active { transform: scale(0.98); }
+        .alert {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .hint-box {
+            margin-top: 24px;
+            padding-top: 18px;
+            border-top: 1px solid #334155;
+            font-size: 0.78rem;
+            color: #64748b;
+            text-align: center;
+        }
+        .hint-box code {
+            background: #0f172a;
+            color: #facc15;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+        .back-link {
+            display: block;
+            text-align: center;
+            margin-top: 16px;
+            color: #94a3b8;
+            text-decoration: none;
+            font-size: 0.82rem;
+        }
+        .back-link:hover { color: #f8fafc; }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <span class="badge"><i class="fa-solid fa-lock"></i> Restricted Access</span>
+        <h1>Admin Control Panel</h1>
+        <p class="subtitle">Enter your admin credentials to access the bakery database and system.</p>
+
+        <% if (error) { %>
+            <div class="alert">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span><%= error %></span>
+            </div>
+        <% } %>
+
+        <form method="POST" action="/admin/login">
+            <div class="form-group">
+                <label for="username">Admin Username</label>
+                <div class="input-wrap">
+                    <i class="fa-solid fa-user-shield"></i>
+                    <input type="text" id="username" name="username" placeholder="Username" required autofocus>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <div class="input-wrap">
+                    <i class="fa-solid fa-key"></i>
+                    <input type="password" id="password" name="password" placeholder="Password" required>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-submit">
+                <i class="fa-solid fa-right-to-bracket"></i> Login to Admin Panel
+            </button>
+        </form>
+
+        <a href="/" class="back-link"><i class="fa-solid fa-arrow-left"></i> Return to Public Store</a>
+    </div>
+</body>
+</html>
+

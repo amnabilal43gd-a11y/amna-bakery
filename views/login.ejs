@@ -1,0 +1,27 @@
+<%- include('partials/header') %>
+
+<section class="auth-wrap">
+    <div class="auth-card">
+        <div class="auth-icon"><i class="fa-regular fa-user"></i></div>
+        <h1>Welcome back</h1>
+        <p class="auth-sub">Login to see your orders and favourites.</p>
+
+        <% if (error) { %><div class="alert error"><%= error %></div><% } %>
+
+        <form method="post" action="/login" novalidate>
+            <input type="hidden" name="next" value="<%= next %>">
+            <div class="field">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" value="<%= email %>" placeholder="you@example.com" required>
+            </div>
+            <div class="field">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Your password" required>
+            </div>
+            <button type="submit" class="btn btn-block">Login</button>
+        </form>
+        <p class="auth-foot">New here? <a href="/signup">Create an account</a></p>
+    </div>
+</section>
+
+<%- include('partials/footer') %>

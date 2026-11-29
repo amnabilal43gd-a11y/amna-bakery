@@ -1,0 +1,72 @@
+</main>
+
+<footer class="site-footer">
+    <div class="container footer-grid">
+        <div>
+            <a class="logo footer-logo" href="/">
+                <span class="logo-mark" style="overflow:hidden; padding:2px;">
+                    <img src="/images/favicon-48x48.png?v=4" alt="" style="width:100%; height:100%; object-fit:contain; border-radius:50%;" onerror="this.remove()">
+                    <i class="fa-solid fa-cake-candles"></i>
+                </span>
+                <span class="logo-text">Amna's <b>Bakery</b></span>
+            </a>
+            <p class="footer-text">Freshly baked cakes, cupcakes, cookies, brownies and donuts, made with love and delivered to your door.</p>
+        </div>
+        <div>
+            <h4>Quick Links</h4>
+            <ul class="footer-links">
+                <li><a href="/">Home</a></li>
+                <li><a href="/#menu">Menu</a></li>
+                <li><a href="/favourites">Favourites</a></li>
+                <li><a href="/orders">My Orders</a></li>
+                <li><a href="/login">Login</a></li>
+            </ul>
+        </div>
+        <div>
+            <h4>Follow Us</h4>
+            <div class="social">
+                <a href="https://www.facebook.com/" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+                <a href="https://www.instagram.com/" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+                <a href="https://www.tiktok.com/" target="_blank" rel="noopener" aria-label="TikTok"><i class="fa-brands fa-tiktok"></i></a>
+                <a href="https://twitter.com/" target="_blank" rel="noopener" aria-label="Twitter"><i class="fa-brands fa-x-twitter"></i></a>
+                <a href="https://www.youtube.com/" target="_blank" rel="noopener" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
+                <a href="https://wa.me/" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+            </div>
+        </div>
+    </div>
+    <div class="footer-bottom">
+        <div class="container">&copy; <%= new Date().getFullYear() %> Amna's Bakery. All rights reserved.</div>
+    </div>
+</footer>
+
+<div class="overlay" id="overlay"></div>
+
+<aside class="drawer" id="cartDrawer" aria-label="Shopping cart" aria-hidden="true">
+    <div class="drawer-head">
+        <h3>Your Cart</h3>
+        <button type="button" class="icon-btn" id="drawerClose" aria-label="Close cart"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="drawer-items" id="drawerItems"></div>
+    <div class="drawer-foot">
+        <div class="row"><span>Subtotal</span><strong id="drawerSubtotal">Rs. 0</strong></div>
+        <a class="btn btn-block" href="/cart">Go to Checkout</a>
+    </div>
+</aside>
+
+<a class="cart-ribbon" id="cartRibbon" href="/cart" hidden>
+    <span><i class="fa-solid fa-bag-shopping"></i> View Cart (<b id="ribbonCount">0</b>)</span>
+    <strong id="ribbonTotal">Rs. 0</strong>
+</a>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+    window.AB = {
+        loggedIn: <%= loggedIn ? 'true' : 'false' %>,
+        deliveryFee: <%= deliveryFee %>,
+        freeAbove: <%= freeAbove %>
+    };
+</script>
+<script src="/js/main.js"></script>
+</body>
+</html>

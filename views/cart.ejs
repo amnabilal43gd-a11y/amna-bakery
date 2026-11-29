@@ -1,0 +1,58 @@
+<%- include('partials/header') %>
+
+<section class="container page">
+    <h1 class="page-title">Your Cart</h1>
+
+    <% if (errors.length) { %>
+        <div class="alert error"><% errors.forEach(function (er) { %><div><%= er %></div><% }); %></div>
+    <% } %>
+
+    <div class="cart-layout">
+        <div class="card" id="cartPageItems"></div>
+
+        <aside class="card summary" id="summaryCard">
+            <h2 class="card-title">Order summary</h2>
+            <div class="row"><span>Subtotal</span><strong id="sumSub">Rs. 0</strong></div>
+            <div class="row"><span>Delivery</span><strong id="sumFee">Rs. 0</strong></div>
+            <div class="row total"><span>Total</span><strong id="sumTotal">Rs. 0</strong></div>
+            <p class="muted small" id="freeNote"></p>
+
+            <% if (loggedIn) { %>
+                <form method="post" action="/cart" id="checkoutForm" novalidate>
+                    <input type="hidden" name="cart_json" id="cartJson" value="[]">
+                    <div class="field">
+                        <label for="address_id">Delivery address</label>
+                        <select name="address_id" id="address_id">
+                            <% addresses.forEach(function (ad) { %>
+                                <option value="<%= ad.id %>" <%= String(form.address_id) === String(ad.id) ? 'selected' : '' %>><%= ad.label + ': ' + ad.address_line + ', ' + ad.city %></option>
+                            <% }); %>
+                            <option value="0" <%= (!addresses.length || String(form.address_id) === '0') ? 'selected' : '' %>>Enter a new address</option>
+                        </select>
+                    </div>
+                    <div class="field" id="newAddressField">
+                        <label for="new_address">New address</label>
+                        <textarea name="new_address" id="new_address" rows="2" placeholder="House, street, area, city"><%= form.new_address || '' %></textarea>
+                    </div>
+                    <div class="field">
+                        <label for="phone">Phone</label>
+                        <input type="tel" name="phone" id="phone" placeholder="03XX XXXXXXX" value="<%= form.phone || '' %>">
+                    </div>
+                    <div class="field">
+                        <label for="notes">Notes (optional)</label>
+                        <input type="text" name="notes" id="notes" maxlength="300" placeholder="Message on cake, delivery time..." value="<%= form.notes || '' %>">
+                    </div>
+                    <div class="pay-box"><i class="fa-solid fa-money-bill-wave"></i> Payment: Cash on Delivery</div>
+                    <button type="submit" class="btn btn-block" id="placeOrder">Place order</button>
+                </form>
+            <% } else { %>
+                <div class="login-prompt">
+                    <p>Please login to place your order. Your cart will be kept.</p>
+                    <a class="btn btn-block" href="/login?next=/cart">Login to checkout</a>
+                    <p class="auth-foot">No account? <a href="/signup">Sign up</a></p>
+                </div>
+            <% } %>
+        </aside>
+    </div>
+</section>
+
+<%- include('partials/footer') %>

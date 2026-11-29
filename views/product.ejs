@@ -1,0 +1,52 @@
+<%- include('partials/header') %>
+<%
+    const discount = (product.old_price && product.old_price > product.price) ? Math.round((1 - product.price / product.old_price) * 100) + '% OFF' : '';
+%>
+<section class="container page">
+    <p class="crumbs"><a href="/">Home</a> <i class="fa-solid fa-chevron-right"></i> <a href="/#menu"><%= product.category %></a> <i class="fa-solid fa-chevron-right"></i> <%= product.name %></p>
+
+    <div class="detail">
+        <div class="detail-img">
+            <% if (discount) { %><span class="ribbon"><%= discount %></span><% } %>
+            <img src="<%= product.image %>" alt="<%= product.name %>">
+        </div>
+        <div class="detail-info">
+            <span class="tag"><%= product.category %></span>
+            <h1><%= product.name %></h1>
+            <div class="price big">
+                <span class="now"><%= money(product.price) %></span>
+                <% if (discount) { %><span class="old"><%= money(product.old_price) %></span><% } %>
+            </div>
+            <p class="detail-desc"><%= product.description %></p>
+
+            <div class="qty-row">
+                <div class="stepper">
+                    <button type="button" id="qtyMinus" aria-label="Decrease">-</button>
+                    <input type="number" id="qtyInput" value="1" min="1" max="20">
+                    <button type="button" id="qtyPlus" aria-label="Increase">+</button>
+                </div>
+                <button type="button" class="btn add-to-cart" id="detailAdd"
+                        data-id="<%= product.id %>" data-name="<%= product.name %>"
+                        data-price="<%= product.price %>" data-image="<%= product.image %>">
+                    <i class="fa-solid fa-bag-shopping"></i> Add to cart
+                </button>
+                <button type="button" class="fav-btn inline <%= isFav ? 'active' : '' %>" data-id="<%= product.id %>" aria-label="Toggle favourite">
+                    <i class="<%= isFav ? 'fa-solid' : 'fa-regular' %> fa-heart"></i>
+                </button>
+            </div>
+            <ul class="detail-points">
+                <li><i class="fa-solid fa-truck-fast"></i> Free delivery on orders above <%= money(freeAbove) %></li>
+                <li><i class="fa-solid fa-wheat-awn"></i> Baked fresh on the day</li>
+            </ul>
+        </div>
+    </div>
+
+    <% if (related.length) { %>
+        <h2 class="section-title">You may also like</h2>
+        <div class="product-grid">
+            <% related.forEach(function (p) { %><%- include('partials/product_card', { p: p, favs: favs }) %><% }); %>
+        </div>
+    <% } %>
+</section>
+
+<%- include('partials/footer') %>
